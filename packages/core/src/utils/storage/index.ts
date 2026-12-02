@@ -1,7 +1,8 @@
-import type { StorageProviderData } from '@logto/schemas';
+import { maxUploadFileSize, StorageProvider, type StorageProviderData } from '@logto/schemas';
 
 import { buildAzureStorage } from './azure-storage.js';
 import { buildGoogleStorage } from './google-storage.js';
+import { buildPostgresStorage, maxPostgresStorageFileSize } from './postgres-storage.js';
 import { buildS3Storage } from './s3-storage.js';
 import type { Storage, UploadFile } from './types.js';
 
@@ -15,6 +16,10 @@ export const buildStorage = (config: StorageProviderData): Storage => {
     const { projectId, keyFilename, bucketName } = config;
 
     return buildGoogleStorage(projectId, keyFilename, bucketName);
+  }
+
+  if (config.provider === 'PostgresStorage') {
+    return buildPostgresStorage(config.publicUrl);
   }
 
   const { endpoint, bucket, accessKeyId, forcePathStyle, accessSecretKey, region } = config;
@@ -32,3 +37,9 @@ export const buildStorage = (config: StorageProviderData): Storage => {
 // eslint-disable-next-line @typescript-eslint/ban-types -- Google doesn't allow us to use Uint8Array
 export const buildUploadFile = (config: StorageProviderData): UploadFile | UploadFile<Buffer> =>
   buildStorage(config).uploadFile;
+
+/** The largest file a storage provider takes; the database-backed one is meant for avatars only. */
+export const getMaxUploadFileSize = (config?: StorageProviderData) =>
+  config?.provider === StorageProvider.PostgresStorage
+    ? maxPostgresStorageFileSize
+    : maxUploadFileSize;

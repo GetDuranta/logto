@@ -4,7 +4,6 @@ import path from 'node:path';
 import {
   type AvatarMimeType,
   isAvatarMimeType,
-  maxUploadFileSize,
   mimeTypeToFileExtensionMappings,
   type uploadFileGuard,
   type UserAssets,
@@ -16,7 +15,7 @@ import { type z } from 'zod';
 
 import RequestError from '#src/errors/RequestError/index.js';
 import assertThat from '#src/utils/assert-that.js';
-import { buildUploadFile } from '#src/utils/storage/index.js';
+import { buildUploadFile, getMaxUploadFileSize } from '#src/utils/storage/index.js';
 
 type UploadedFile = z.infer<typeof uploadFileGuard>;
 
@@ -116,7 +115,7 @@ export const uploadAvatar = async ({
   objectKeyPrefix: string;
   logError: (error: unknown) => void;
 }): Promise<UserAssets> => {
-  assertThat(file.size <= maxUploadFileSize, 'guard.file_size_exceeded');
+  assertThat(file.size <= getMaxUploadFileSize(storageProviderConfig), 'guard.file_size_exceeded');
 
   const fileContent = await readFile(file.filepath);
   const contentType = detectAvatarMimeType(fileContent);

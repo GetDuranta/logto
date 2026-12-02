@@ -5,7 +5,6 @@ import {
   userAssetsGuard,
   userAssetsServiceStatusGuard,
   allowUploadMimeTypes,
-  maxUploadFileSize,
   uploadFileGuard,
 } from '@logto/schemas';
 import { generateStandardId } from '@logto/shared';
@@ -17,7 +16,7 @@ import koaGuard from '#src/middleware/koa-guard.js';
 import SystemContext from '#src/tenants/SystemContext.js';
 import assertThat from '#src/utils/assert-that.js';
 import { getConsoleLogFromContext } from '#src/utils/console.js';
-import { buildUploadFile } from '#src/utils/storage/index.js';
+import { buildUploadFile, getMaxUploadFileSize } from '#src/utils/storage/index.js';
 import { getTenantId } from '#src/utils/tenant.js';
 
 import type { ManagementApiRouter, RouterInitArgs } from './types.js';
@@ -37,7 +36,7 @@ export default function userAssetsRoutes<T extends ManagementApiRouter>(
         ? {
             status: 'ready',
             allowUploadMimeTypes,
-            maxUploadFileSize,
+            maxUploadFileSize: getMaxUploadFileSize(storageProviderConfig),
             isExperienceAvatarUploadEnabled,
           }
         : {
@@ -64,7 +63,10 @@ export default function userAssetsRoutes<T extends ManagementApiRouter>(
 
       const file = bodyFiles[0];
       assertThat(file, 'guard.invalid_input');
-      assertThat(file.size <= maxUploadFileSize, 'guard.file_size_exceeded');
+      assertThat(
+        file.size <= getMaxUploadFileSize(SystemContext.shared.storageProviderConfig),
+        'guard.file_size_exceeded'
+      );
       assertThat(
         allowUploadMimeTypes.map(String).includes(file.mimetype),
         'guard.mime_type_not_allowed'

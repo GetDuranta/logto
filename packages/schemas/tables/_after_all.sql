@@ -32,3 +32,8 @@ revoke all privileges
 revoke all privileges
   on table service_logs
   from logto_tenant_${database};
+
+---- Revoke all privileges on stored_assets table for tenant roles ----
+revoke all privileges
+  on table stored_assets
+  from logto_tenant_${database};

@@ -7,6 +7,7 @@ import koaAuditLog from '#src/middleware/koa-audit-log.js';
 import koaBodyEtag from '#src/middleware/koa-body-etag.js';
 import { koaManagementApiHooks } from '#src/middleware/koa-management-api-hooks.js';
 import koaReadOnlyAccess from '#src/middleware/koa-read-only-access.js';
+import koaServeStoredAssets from '#src/middleware/koa-serve-stored-assets.js';
 import koaTenantGuard from '#src/middleware/koa-tenant-guard.js';
 import type TenantContext from '#src/tenants/TenantContext.js';
 
@@ -138,6 +139,7 @@ export default function initApis(tenant: TenantContext): Koa {
   const { adminUrlSet, cloudUrlSet } = EnvSet.values;
   apisApp.use(koaCors([adminUrlSet, cloudUrlSet], [accountApiPrefix, verificationApiPrefix]));
   apisApp.use(koaBodyEtag());
+  apisApp.use(koaServeStoredAssets());
 
   for (const router of createRouters(tenant)) {
     apisApp.use(router.routes()).use(router.allowedMethods());

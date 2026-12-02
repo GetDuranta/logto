@@ -28,6 +28,8 @@ export enum StorageProvider {
   AzureStorage = 'AzureStorage',
   S3Storage = 'S3Storage',
   GoogleStorage = 'GoogleStorage',
+  /** Keeps the files in the `stored_assets` table of the Logto database, 256 KiB at most each. */
+  PostgresStorage = 'PostgresStorage',
 }
 
 const basicConfig = {
@@ -57,6 +59,15 @@ export const storageProviderDataGuard = z.discriminatedUnion('provider', [
     keyFilename: z.string(),
     bucketName: z.string(),
     ...basicConfig,
+  }),
+  z.object({
+    provider: z.literal(StorageProvider.PostgresStorage),
+    /**
+     * Where Core serves the files: the `/api/stored-assets` path of an endpoint that users can reach,
+     * e.g. `https://auth.example.com/api/stored-assets`. Required, since there is no bucket URL to
+     * fall back to.
+     */
+    publicUrl: z.string(),
   }),
 ]);
 

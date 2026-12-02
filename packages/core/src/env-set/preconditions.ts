@@ -1,5 +1,5 @@
 import { getAvailableAlterations } from '@logto/cli/lib/commands/database/alteration/index.js';
-import { ServiceLogs, Systems } from '@logto/schemas';
+import { ServiceLogs, StoredAssets, Systems } from '@logto/schemas';
 import { ConsoleLog, isKeyInObject } from '@logto/shared';
 import { conditionalString } from '@silverhand/essentials';
 import { sql, type CommonQueryMethods, type DatabasePool } from '@silverhand/slonik';
@@ -23,7 +23,10 @@ const checkRowLevelSecurity = async (client: CommonQueryMethods) => {
   `);
 
   const rlsDisabled = rows.filter(
-    ({ tablename }) => tablename !== Systems.table && tablename !== ServiceLogs.table
+    ({ tablename }) =>
+      tablename !== Systems.table &&
+      tablename !== ServiceLogs.table &&
+      tablename !== StoredAssets.table
   );
 
   if (rlsDisabled.length > 0) {
