@@ -410,6 +410,27 @@ export const createOidcModelInstanceQueries = (pool: CommonQueryMethods) => {
     `);
   };
 
+  /**
+   * Push the expiry of a live session `ttl` seconds into the future, in the row and in the payload
+   * `exp` the provider reads back. A single statement, so a concurrent write of the session by a
+   * browser request never loses its changes. Resolves `false` when the account has no such session
+   * or it has expired already.
+   */
+  const extendActiveSession = async (accountId: string, sessionUid: string, ttl: number) => {
+    const expiresAt = addSeconds(Date.now(), ttl).valueOf();
+    const { rowCount } = await pool.query(sql`
+      update ${table}
+      set ${fields.expiresAt} = ${convertToTimestamp(new Date(expiresAt))},
+        ${fields.payload} = jsonb_set(${fields.payload}, '{exp}', to_jsonb(${Math.floor(expiresAt / 1000)}::bigint))
+      where ${fields.modelName} = ${sessionModelName}
+        and ${fields.payload} ->> 'accountId' = ${accountId}
+        and ${fields.payload} ->> 'uid' = ${sessionUid}
+        and ${fields.expiresAt} > ${convertToTimestamp()}
+    `);
+
+    return rowCount > 0;
+  };
+
   return {
     upsertInstance,
     findPayloadById,
@@ -425,6 +446,7 @@ export const createOidcModelInstanceQueries = (pool: CommonQueryMethods) => {
     findUserActiveCimdGrants,
     findUserActiveGrantsByClientId,
     findUserActiveSessionUidByGrantId,
+    extendActiveSession,
   };
 };
 /* eslint-enable max-lines */

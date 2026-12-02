@@ -687,6 +687,65 @@ describe('refresh token grant replay of a rotated token', () => {
   });
 });
 
+const keepAliveSessionUid = 'some_session_uid';
+
+const prepareKeepAlive = (isSessionAlive: boolean, tokenSessionUid?: string) => {
+  const ctx = createOidcContext({
+    ...validOidcContext,
+    params: { refresh_token: 'some_refresh_token', scope: requestScopes.join(' ') },
+  });
+  const consume = jest.fn();
+  stubRefreshToken(ctx, { sessionUid: tokenSessionUid, consume });
+  stubGrant(ctx);
+  stubAccount(ctx);
+  const tenant = new MockTenant();
+  const extendActiveSession = Sinon.stub(
+    tenant.queries.oidcModelInstances,
+    'extendActiveSession'
+  ).resolves(isSessionAlive);
+
+  Sinon.stub(getProviderConfiguration(ctx.oidc.provider), 'rotateRefreshToken').value(true);
+
+  return { ctx, tenant, consume, extendActiveSession };
+};
+
+describe('refresh token grant session keep-alive', () => {
+  afterEach(() => {
+    assertUserHasApplicationAccess.mockClear();
+  });
+
+  it('should extend the session the refresh token belongs to', async () => {
+    const { ctx, tenant, consume, extendActiveSession } = prepareKeepAlive(
+      true,
+      keepAliveSessionUid
+    );
+
+    await expect(mockHandler(tenant)(ctx)).resolves.toBeUndefined();
+
+    expect(
+      extendActiveSession.calledOnceWith(accountId, keepAliveSessionUid, Sinon.match.number)
+    ).toBe(true);
+    expect(consume).toHaveBeenCalledTimes(1);
+  });
+
+  it('should reject without consuming the token when the session is gone', async () => {
+    const { ctx, tenant, consume } = prepareKeepAlive(false, keepAliveSessionUid);
+
+    await expect(mockHandler(tenant)(ctx)).rejects.toMatchError(
+      new errors.InvalidGrant('session not found or expired')
+    );
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it('should leave a refresh token without a session alone', async () => {
+    const { ctx, tenant, extendActiveSession } = prepareKeepAlive(false);
+
+    await expect(mockHandler(tenant)(ctx)).resolves.toBeUndefined();
+
+    expect(extendActiveSession.called).toBe(false);
+  });
+});
+
 describe('refresh token grant for CIMD clients', () => {
   const cimdClientId = 'https://client.example.com/metadata.json';
 

@@ -28,6 +28,7 @@
  *   grant module, which would pull in the whole grant for one string literal.
  * - The explicit `grantId not found` guard before grant validation is a Logto addition kept
  *   from the v8 fork; upstream relies on the grant lookup failing instead.
+ * - The session keep-alive block is a Duranta addition, see the comment on it.
  */
 
 import { ReservedResource, UserScope } from '@logto/core-kit';
@@ -38,6 +39,7 @@ import { type EnvSet } from '#src/env-set/index.js';
 import { assertUserHasApplicationAccessForOidc } from '#src/oidc/application-access-control.js';
 import { shouldTreatAsCimdClient } from '#src/oidc/cimd/index.js';
 import { getOidcScopesNoLongerAllowed } from '#src/oidc/client-scope.js';
+import defaults from '#src/oidc/defaults.js';
 import {
   applyMtlsBinding,
   buildTokenResponse,
@@ -271,6 +273,26 @@ export const buildHandler: Handler = (envSet, queries, appAccess) => async (ctx)
     );
   }
   /* === End RFC 0001 === */
+
+  /**
+   * === Session keep-alive (Duranta) ===
+   * The tokens issued below carry `sessionUid`, but the token endpoint never touches the session,
+   * so it would expire while the refresh token keeps minting tokens that point at it. A refresh
+   * extends the session instead, and a session that is gone (expired, signed out, revoked) ends
+   * the refresh token with it.
+   */
+  if (refreshToken.sessionUid) {
+    const isSessionAlive = await queries.oidcModelInstances.extendActiveSession(
+      account.accountId,
+      refreshToken.sessionUid,
+      envSet.oidc.sessionTtl ?? defaults.sessionTtl
+    );
+
+    if (!isSessionAlive) {
+      throw new InvalidGrant('session not found or expired');
+    }
+  }
+  /* === End session keep-alive === */
 
   if (
     !isReplay &&
